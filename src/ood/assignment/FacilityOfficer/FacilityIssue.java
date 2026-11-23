@@ -27,13 +27,16 @@ public class FacilityIssue extends javax.swing.JFrame {
 
     private void configureIssuePage() {
         setTitle("Facility Problem Management");
-        javax.swing.table.DefaultTableModel model = new javax.swing.table.DefaultTableModel(
+        javax.swing.table.DefaultTableModel model;
+        model = new javax.swing.table.DefaultTableModel(
                 new String[]{"Report ID", "Instructor", "Location", "Description", "Status"}, 0) {
-            @Override
-            public boolean isCellEditable(int row, int column) {
-                return false;
-            }
-        };
+                    @Override
+                    public boolean isCellEditable(int row, int column) {
+                        return false;
+                    }
+                };
+        
+        
         problemtable.setModel(model);
         problemtable.setAutoCreateRowSorter(true);
         problemtable.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
@@ -158,7 +161,7 @@ public class FacilityIssue extends javax.swing.JFrame {
                 .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE, 175, javax.swing.GroupLayout.PREFERRED_SIZE)
                 .addGap(18, 18, 18)
                 .addComponent(Uodatestatusbutton)
-                .addContainerGap(128, Short.MAX_VALUE))
+                .addContainerGap(43, Short.MAX_VALUE))
         );
 
         pack();
