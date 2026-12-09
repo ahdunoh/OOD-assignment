@@ -13,13 +13,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.util.regex.Pattern;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
 import ood.assignment.Users;
+import ood.assignment.ClassSchedule;
 import ood.assignment.WindowNavigation;
 /**
  *
@@ -92,7 +92,7 @@ public class Instructor extends Users {
         form.add(id);
         form.add(new JLabel("Class Name"));
         form.add(name);
-        form.add(new JLabel("Schedule (YYYY-MM-DD HH:mm)"));
+        form.add(new JLabel("Schedule (" + ClassSchedule.FORMAT + ")"));
         form.add(dateTime);
         form.add(new JLabel("Capacity"));
         form.add(capacity);
@@ -110,15 +110,7 @@ public class Instructor extends Users {
                         || className.contains(",")) {
                     throw new IllegalArgumentException("Enter a class ID and name without commas.");
                 }
-                if (!slot.equals(value(schedule, row, 2))) {
-                    if (!slot.matches("[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}")) {
-                        throw new IllegalArgumentException("Use YYYY-MM-DD HH:mm for the schedule.");
-                    }
-                    LocalDate.parse(slot.substring(0, 10));
-                    LocalTime.parse(slot.substring(11));
-                } else if (row < 0) {
-                    throw new IllegalArgumentException("Enter the schedule.");
-                }
+                ClassSchedule.parse(slot);
                 int seatCount = Integer.parseInt(seats);
                 if (seatCount < 1 || !fee.matches("[0-9]+(?:[.][0-9]{1,2})?")
                         || !Double.isFinite(new BigDecimal(fee).doubleValue())) {
@@ -128,7 +120,7 @@ public class Instructor extends Users {
                     appendRecord(CLASS_FILE, classId, String.join(", ", classId, className,
                             getUsername(), slot, seats, "0", fee));
                 } else if (!changeRecord(parent, CLASS_FILE, classId, 2, fields -> {
-                    if (seatCount < Integer.parseInt(fields[5])) {
+                    if (seatCount < Integer.parseInt(fields[5].trim().replaceFirst("\\s+students?$", ""))) {
                         throw new IllegalArgumentException("Capacity cannot be below current enrollment.");
                     }
                     fields[1] = className;
@@ -294,6 +286,9 @@ public class Instructor extends Users {
     }
 
     private static List<String> readRecords(String file) throws IOException {
+        if (CLASS_FILE.equals(file)) {
+            return ood.assignment.ClassFileStore.read(Path.of(file));
+        }
         try {
             return new ArrayList<>(Files.readAllLines(Path.of(file)));
         } catch (NoSuchFileException ex) {
@@ -339,12 +334,20 @@ public class Instructor extends Users {
     }
 
     private static void saveRecords(String file, List<String> lines) throws IOException {
+        if (CLASS_FILE.equals(file)) {
+            ood.assignment.ClassFileStore.write(Path.of(file), lines);
+            return;
+        }
         Path target = Path.of(file).toAbsolutePath();
         Path temporary = Files.createTempFile(target.getParent(), file, ".tmp");
         try {
             Files.write(temporary, lines);
-            Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE,
-                    StandardCopyOption.REPLACE_EXISTING);
+            try {
+                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException ex) {
+                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+            }
         } finally {
             Files.deleteIfExists(temporary);
         }

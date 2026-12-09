@@ -1,35 +1,37 @@
 package ood.assignment.attendance;
 
 import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import ood.assignment.ClassSchedule;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
-import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeSet;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 public final class AttendanceService {
     static final ZoneId ACADEMY_ZONE = ZoneId.of("Asia/Kuala_Lumpur");
-    private static final Path CLASSES = Path.of("classes.txt");
-    private static final Path ENROLLMENT = Path.of("enrollment.txt");
-    private static final Path ATTENDANCE = Path.of("attendance.txt");
-    private static final Pattern SCHEDULE = Pattern.compile(
-            "([0-9]{4}-[0-9]{2}-[0-9]{2})\\s+([0-9]{1,2}:[0-9]{2})\\s*-\\s*([0-9]{1,2}:[0-9]{2})");
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("H:mm")
-            .withResolverStyle(ResolverStyle.STRICT);
+    private final Path classesFile;
+    private final Path enrollmentFile;
+    private final Path attendanceFile;
 
+    public AttendanceService() {
+        this(Path.of("."));
+    }
+
+    AttendanceService(Path directory) {
+        classesFile = directory.resolve("classes.txt");
+        enrollmentFile = directory.resolve("enrollment.txt");
+        attendanceFile = directory.resolve("attendance.txt");
+    }
     enum Status {
         PRESENT("Present"), ABSENT("Absent"), LATE("Late");
 
@@ -73,7 +75,7 @@ public final class AttendanceService {
 
     List<Session> sessions() throws IOException {
         List<Session> sessions = new ArrayList<>();
-        for (String line : lines(CLASSES)) {
+        for (String line : ood.assignment.ClassFileStore.read(classesFile)) {
             String[] row = line.split(", ", -1);
             if (row.length < 7 || row[0].isBlank() || row[0].equalsIgnoreCase("classID")) {
                 continue;
@@ -86,27 +88,19 @@ public final class AttendanceService {
 
     private Session parseSession(String id, String name, String instructor, String schedule,
                                  String discipline) {
-        Matcher match = SCHEDULE.matcher(schedule.strip());
-        if (match.matches()) {
-            try {
-                LocalDate date = LocalDate.parse(match.group(1));
-                LocalTime start = LocalTime.parse(match.group(2), TIME);
-                LocalTime end = LocalTime.parse(match.group(3), TIME);
-                if (!end.equals(start)) {
-                    LocalDate endDate = end.isBefore(start) ? date.plusDays(1) : date;
-                    return new Session(id, name, instructor, schedule, discipline, date,
-                            endDate.atTime(end));
-                }
-            } catch (DateTimeParseException ignored) {
-                // Keep legacy or invalid schedules visible for read-only roster access.
-            }
+        try {
+            ClassSchedule parsed = ClassSchedule.parse(schedule);
+            return new Session(id, name, instructor, schedule, discipline,
+                    parsed.date(), parsed.endsAt());
+        } catch (IllegalArgumentException | DateTimeParseException ignored) {
+            // Legacy schedules remain visible; an instructor must supply an end time.
         }
         return new Session(id, name, instructor, schedule, discipline, null, null);
     }
 
     List<String> registeredStudents(String classId) throws IOException {
         TreeSet<String> students = new TreeSet<>();
-        for (String line : lines(ENROLLMENT)) {
+        for (String line : lines(enrollmentFile)) {
             String[] row = line.split(", ", -1);
             if (row.length >= 3 && !row[0].isBlank() && row[1].equalsIgnoreCase(classId)
                     && row[2].equalsIgnoreCase("active")) {
@@ -137,6 +131,9 @@ public final class AttendanceService {
                 throw new IllegalArgumentException("Attendance can only be saved after a dated class ends.");
             }
             List<String> registered = registeredStudents(session.id());
+            if (changes.values().stream().anyMatch(java.util.Objects::isNull)) {
+                throw new IllegalArgumentException("Select an attendance status.");
+            }
             Map<Key, Entry> entries = readEntries();
             for (Map.Entry<String, Status> change : changes.entrySet()) {
                 String student = change.getKey();
@@ -155,11 +152,15 @@ public final class AttendanceService {
             }
             List<String> output = entries.values().stream()
                     .map(entry -> String.join(", ", entry.fields())).toList();
-            Path temp = Files.createTempFile(ATTENDANCE.toAbsolutePath().getParent(), "attendance-", ".tmp");
+            Path temp = Files.createTempFile(attendanceFile.toAbsolutePath().getParent(), "attendance-", ".tmp");
             try {
                 Files.write(temp, output);
-                Files.move(temp, ATTENDANCE, StandardCopyOption.REPLACE_EXISTING,
-                        StandardCopyOption.ATOMIC_MOVE);
+                try {
+                    Files.move(temp, attendanceFile, StandardCopyOption.REPLACE_EXISTING,
+                            StandardCopyOption.ATOMIC_MOVE);
+                } catch (AtomicMoveNotSupportedException ex) {
+                    Files.move(temp, attendanceFile, StandardCopyOption.REPLACE_EXISTING);
+                }
             } finally {
                 Files.deleteIfExists(temp);
             }
@@ -168,7 +169,7 @@ public final class AttendanceService {
 
     private Map<Key, Entry> readEntries() throws IOException {
         Map<Key, Entry> entries = new LinkedHashMap<>();
-        for (String line : lines(ATTENDANCE)) {
+        for (String line : lines(attendanceFile)) {
             String[] row = line.split(", ", -1);
             try {
                 if (row.length != 7) {

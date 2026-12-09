@@ -201,7 +201,8 @@ public final class AttendanceOfficerFrame extends JFrame {
             }
             previous.forEach((student, saved) ->
                     roster.addRow(new Object[]{student, saved.toString() + " (historical)"}));
-            String availability = session.date() == null ? " A dated schedule is needed to save attendance."
+            String availability = session.date() == null ? " Ask the instructor to update the schedule to "
+                    + ood.assignment.ClassSchedule.FORMAT + "."
                     : session.hasFinished() ? " Attendance entry is open."
                     : " Attendance opens after the class ends.";
             scheduleNote.setText("Instructor " + session.instructor() + "   |   Discipline "
@@ -220,7 +221,13 @@ public final class AttendanceOfficerFrame extends JFrame {
 
     private void saveSelection() {
         AttendanceService.Session session = (AttendanceService.Session) classes.getSelectedItem();
-        int row = rosterTable.convertRowIndexToModel(rosterTable.getSelectedRow());
+        int selectedRow = rosterTable.getSelectedRow();
+        if (session == null || selectedRow < 0) {
+            saveNote.setText("Select a class and a student first.");
+            updateSaveButton();
+            return;
+        }
+        int row = rosterTable.convertRowIndexToModel(selectedRow);
         String student = roster.getValueAt(row, 0).toString();
         AttendanceService.Status selected = (AttendanceService.Status) status.getSelectedItem();
         try {

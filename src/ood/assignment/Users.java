@@ -147,7 +147,8 @@ public class Users {
         try {
             File f = new File(file);
             if (f.exists()) {
-                for (String line : Files.readAllLines(f.toPath())) {
+                for (String line : CLASS_FILE.equals(file)
+                        ? ClassFileStore.read(f.toPath()) : Files.readAllLines(f.toPath())) {
                     if (!line.trim().isEmpty()) rows.add(line.split(", "));
                 }
             }
@@ -545,7 +546,7 @@ public class Users {
 
             // Increase Enrollment Count once student joins
             try {
-                List<String> lines = Files.readAllLines(Paths.get(CLASS_FILE));
+                List<String> lines = ClassFileStore.read(Paths.get(CLASS_FILE));
                 for (int i = 0; i < lines.size(); i++) {
                     String[] p = lines.get(i).split(", ");
                     if (p.length >= 7 && p[0].equalsIgnoreCase(classId)) {
@@ -555,7 +556,7 @@ public class Users {
                         break;
                     }
                 }
-                Files.write(Paths.get(CLASS_FILE), lines);
+                ClassFileStore.write(Paths.get(CLASS_FILE), lines);
             } catch (IOException ignored) {}
 
             JOptionPane.showMessageDialog(bookClassFrame, "Successfully booked class " + classId + "!");
@@ -711,7 +712,7 @@ public class Users {
                 Files.write(Paths.get(ENROLLMENT_FILE), lines);
 
                 // Update class enrolled counts
-                List<String> classLines = Files.readAllLines(Paths.get(CLASS_FILE));
+                List<String> classLines = ClassFileStore.read(Paths.get(CLASS_FILE));
                 for (int i = 0; i < classLines.size(); i++) {
                     String[] p = classLines.get(i).split(", ");
                     if (p.length >= 7 && p[0].equals(oldId)) {
@@ -724,7 +725,7 @@ public class Users {
                         classLines.set(i, String.join(", ", p));
                     }
                 }
-                Files.write(Paths.get(CLASS_FILE), classLines);
+                ClassFileStore.write(Paths.get(CLASS_FILE), classLines);
 
                 JOptionPane.showMessageDialog(rescheduleClassFrame, "Rescheduled from " + oldId + " to " + newId + ".");
                 rescheduleClassFrame.dispose();
@@ -773,7 +774,7 @@ public class Users {
                 Files.write(Paths.get(ENROLLMENT_FILE), lines);
 
                 // Decrease enrolled count
-                List<String> classLines = Files.readAllLines(Paths.get(CLASS_FILE));
+                List<String> classLines = ClassFileStore.read(Paths.get(CLASS_FILE));
                 for (int i = 0; i < classLines.size(); i++) {
                     String[] p = classLines.get(i).split(", ");
                     if (p.length >= 7 && p[0].equals(classId)) {
@@ -783,7 +784,7 @@ public class Users {
                         break;
                     }
                 }
-                Files.write(Paths.get(CLASS_FILE), classLines);
+                ClassFileStore.write(Paths.get(CLASS_FILE), classLines);
 
                 JOptionPane.showMessageDialog(cancelClassFrame, "Enrollment in " + classId + " cancelled.");
                 cancelClassFrame.dispose();

@@ -2,3 +2,5 @@ C01, Karate, Mr. Li, 9:00 - 11:00, 5, 0 students, 80
 C02, Muay Thai, Mr. Abdul, 10:00 - 12:00, 7, 0 students, 70
 C03, TaeKwanDo, Mr. Chai, 8:30 - 11:30, 8, 2 students, 75
 MPU-256, FIS, instructor_test, 2026-11-20 10:30, 50, 0, 156
+TKD001, Taekwondo Lession, instructor_Ken, 2026-12-09 18:30 - 20:00, 100, 1, 20
+C004, Wushu, instructor_Ken, 2026-12-08 08:30 - 10:30, 50, 1, 5
