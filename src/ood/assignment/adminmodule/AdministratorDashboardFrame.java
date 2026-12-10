@@ -41,11 +41,11 @@ public class AdministratorDashboardFrame extends JFrame {
                 // Team login controller still owns real logout and permission changes.
             }
         });
-        ood.assignment.WindowNavigation.install(this);
+        ood.assignment.Student.WindowNavigation.install(this);
     }
 
     private void showChild(JFrame frame) {
         openedFrames.add(frame);
-        ood.assignment.WindowNavigation.show(frame, this);
+        ood.assignment.Student.WindowNavigation.show(frame, this);
     }
 }

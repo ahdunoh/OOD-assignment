@@ -4,6 +4,7 @@
  */
 package ood.assignment;
 
+import ood.assignment.Student.Users;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
