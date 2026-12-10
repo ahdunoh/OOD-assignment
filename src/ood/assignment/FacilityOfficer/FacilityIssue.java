@@ -21,7 +21,7 @@ public class FacilityIssue extends javax.swing.JFrame {
     public FacilityIssue() {
         initComponents();
         configureIssuePage();
-        ood.assignment.Student.WindowNavigation.install(this);
+        ood.assignment.WindowNavigation.install(this);
         loadIssues();
     }
 

@@ -20,7 +20,7 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
 import ood.assignment.Student.Users;
 import ood.assignment.ClassSchedule;
-import ood.assignment.Student.WindowNavigation;
+import ood.assignment.WindowNavigation;
 /**
  *
  * @author kendrickyonatan2gmail.com

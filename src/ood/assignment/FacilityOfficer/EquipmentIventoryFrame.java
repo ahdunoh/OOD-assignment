@@ -39,7 +39,7 @@ public class EquipmentIventoryFrame extends javax.swing.JFrame {
             }
         });
         refreshEquipmentTable("");
-        ood.assignment.Student.WindowNavigation.install(this);
+        ood.assignment.WindowNavigation.install(this);
     }
 
     private void refreshEquipmentTable(String keyword) {
@@ -469,7 +469,7 @@ public class EquipmentIventoryFrame extends javax.swing.JFrame {
         // TODO add your handling code here:
         StockReportFrame report = new StockReportFrame();
         report.setLocationRelativeTo(this);
-        ood.assignment.Student.WindowNavigation.show(report, this);
+        ood.assignment.WindowNavigation.show(report, this);
     }//GEN-LAST:event_StockButtonActionPerformed
 
     /**

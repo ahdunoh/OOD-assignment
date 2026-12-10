@@ -18,7 +18,7 @@ public class StaffReportFrame extends javax.swing.JFrame {
     initComponents();
     adaptStaffReportLayout();
     loadStaffReport();
-    ood.assignment.Student.WindowNavigation.install(this);
+    ood.assignment.WindowNavigation.install(this);
     }
     
     private void loadStaffReport() {

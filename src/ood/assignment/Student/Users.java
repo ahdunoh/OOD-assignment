@@ -20,8 +20,10 @@
 */
 package ood.assignment.Student;
 
-import ood.assignment.instructor.Instructor;
+import ood.assignment.WindowNavigation;
 import ood.assignment.ClassFileStore;
+
+import ood.assignment.instructor.Instructor;
 import javax.swing.*;
 import java.awt.*;
 import java.io.*;

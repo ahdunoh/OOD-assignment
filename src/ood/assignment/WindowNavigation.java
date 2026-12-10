@@ -1,4 +1,4 @@
-package ood.assignment.Student;
+package ood.assignment;
 
 import java.awt.BorderLayout;
 import java.awt.Container;
