@@ -1,3 +1,6 @@
 P001, edmund, C03, 1.00, 2026-11-25, paid
 P002, edmund, C03, 50.00, 2026-11-25, paid
 P003, edmund, C03, 24.00, 2026-11-25, paid
+P004, edmund, C02, 70.00, 2026-12-02, paid
+P005, edmund, C04, 30.00, 2026-12-07, paid
+P006, edmund, C05, 50.00, 2026-12-10, paid

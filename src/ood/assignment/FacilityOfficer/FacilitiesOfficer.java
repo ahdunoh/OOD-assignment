@@ -7,7 +7,7 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
-import ood.assignment.WindowNavigation;
+import ood.assignment.Student.WindowNavigation;
 
 /** Entry page for the Facilities Officer's existing screens. */
 public class FacilitiesOfficer extends JFrame {

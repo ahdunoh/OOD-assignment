@@ -1,4 +1,4 @@
 EQ001|Training Mat|3
 EQ003|Volleyball Net|2
 EQ004|Badminton Racquet|15
-EQ005|Calisthetnics Bar|5
+EQ005|Calisthetnics Bar|6

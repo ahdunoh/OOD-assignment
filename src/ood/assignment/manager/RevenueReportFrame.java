@@ -21,7 +21,7 @@ public class RevenueReportFrame extends javax.swing.JFrame {
         cmbMonth.setEnabled(
         cmbReportType.getSelectedItem().toString().equals("Monthly")
     );
-    ood.assignment.WindowNavigation.install(this);
+        ood.assignment.Student.WindowNavigation.install(this);
     }
 
     /**

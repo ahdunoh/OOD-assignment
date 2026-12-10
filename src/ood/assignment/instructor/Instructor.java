@@ -19,8 +19,8 @@ import java.util.regex.Pattern;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
-import ood.assignment.Users;
-import ood.assignment.WindowNavigation;
+import ood.assignment.Student.Users;
+import ood.assignment.Student.WindowNavigation;
 /**
  *
  * @author kendrickyonatan2gmail.com
