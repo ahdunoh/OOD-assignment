@@ -21,7 +21,7 @@
 package ood.assignment.Student;
 
 import ood.assignment.WindowNavigation;
-import ood.assignment.ClassFileStore;
+import ood.assignment.classes.ClassFileStore;
 
 import ood.assignment.instructor.Instructor;
 import javax.swing.*;
@@ -306,8 +306,32 @@ public class Users {
             JOptionPane.showMessageDialog(loginFrame, "Login successful. Welcome!");
             Users loggedInUser = new Users(email, username, password, role);
             loggedInUser.navigationParent = loginFrame;
-            loggedInUser.userMenu();
             passwordField.setText("");
+            java.util.Set<Window> existingWindows = new java.util.HashSet<>(
+                    java.util.Arrays.asList(Window.getWindows()));
+            try {
+                loggedInUser.userMenu();
+            } catch (RuntimeException | LinkageError ex) {
+                // A role screen can fail to load even after credentials are accepted.
+                java.util.logging.Logger.getLogger(Users.class.getName()).log(
+                        java.util.logging.Level.SEVERE, "Could not open role menu: " + role, ex);
+                for (Window window : Window.getWindows()) {
+                    if (window instanceof JFrame && !existingWindows.contains(window)) {
+                        window.dispose();
+                    }
+                }
+                loginFrame.getRootPane().putClientProperty("navigation.child", null);
+                loginFrame.setVisible(true);
+                loginFrame.toFront();
+                String recovery = ex instanceof LinkageError
+                        ? "Run Clean and Build and use the complete dist folder, including lib."
+                        : "Check the Output window for details before trying again.";
+                JOptionPane.showMessageDialog(loginFrame,
+                        "Could not open the " + role + " menu.\n"
+                        + ex.getClass().getSimpleName() + ": " + ex.getMessage()
+                        + "\n" + recovery,
+                        "Unable to open role menu", JOptionPane.ERROR_MESSAGE);
+            }
         });
 
         cancelButton.addActionListener(e -> loginFrame.dispose());

@@ -2,7 +2,7 @@ package ood.assignment.attendance;
 
 import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
-import ood.assignment.ClassSchedule;
+import ood.assignment.classes.ClassSchedule;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -75,7 +75,7 @@ public final class AttendanceService {
 
     List<Session> sessions() throws IOException {
         List<Session> sessions = new ArrayList<>();
-        for (String line : ood.assignment.ClassFileStore.read(classesFile)) {
+        for (String line : ood.assignment.classes.ClassFileStore.read(classesFile)) {
             String[] row = line.split(", ", -1);
             if (row.length < 7 || row[0].isBlank() || row[0].equalsIgnoreCase("classID")) {
                 continue;

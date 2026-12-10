@@ -202,7 +202,7 @@ public final class AttendanceOfficerFrame extends JFrame {
             previous.forEach((student, saved) ->
                     roster.addRow(new Object[]{student, saved.toString() + " (historical)"}));
             String availability = session.date() == null ? " Ask the instructor to update the schedule to "
-                    + ood.assignment.ClassSchedule.FORMAT + "."
+                    + ood.assignment.classes.ClassSchedule.FORMAT + "."
                     : session.hasFinished() ? " Attendance entry is open."
                     : " Attendance opens after the class ends.";
             scheduleNote.setText("Instructor " + session.instructor() + "   |   Discipline "

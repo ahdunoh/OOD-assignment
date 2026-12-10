@@ -19,7 +19,7 @@ import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
 import ood.assignment.Student.Users;
-import ood.assignment.ClassSchedule;
+import ood.assignment.classes.ClassSchedule;
 import ood.assignment.WindowNavigation;
 /**
  *
@@ -287,7 +287,7 @@ public class Instructor extends Users {
 
     private static List<String> readRecords(String file) throws IOException {
         if (CLASS_FILE.equals(file)) {
-            return ood.assignment.ClassFileStore.read(Path.of(file));
+            return ood.assignment.classes.ClassFileStore.read(Path.of(file));
         }
         try {
             return new ArrayList<>(Files.readAllLines(Path.of(file)));
@@ -335,7 +335,7 @@ public class Instructor extends Users {
 
     private static void saveRecords(String file, List<String> lines) throws IOException {
         if (CLASS_FILE.equals(file)) {
-            ood.assignment.ClassFileStore.write(Path.of(file), lines);
+            ood.assignment.classes.ClassFileStore.write(Path.of(file), lines);
             return;
         }
         Path target = Path.of(file).toAbsolutePath();

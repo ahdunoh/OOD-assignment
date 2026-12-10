@@ -1,4 +1,4 @@
-package ood.assignment;
+package ood.assignment.classes;
 
 import java.io.IOException;
 import java.nio.file.*;

@@ -7,7 +7,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
-import ood.assignment.ClassSchedule;
+import ood.assignment.classes.ClassSchedule;
 
 /** Run with java ood.assignment.attendance.AttendanceRegressionTest. No account data is used. */
 public final class AttendanceRegressionTest {

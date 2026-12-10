@@ -1,4 +1,4 @@
-package ood.assignment;
+package ood.assignment.classes;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
