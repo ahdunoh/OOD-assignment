@@ -17,6 +17,10 @@ public class RevenueReportFrame extends javax.swing.JFrame {
      */
     public RevenueReportFrame() {
         initComponents();
+        tblRevenue.setModel(new javax.swing.table.DefaultTableModel(
+                new String[]{"Period", "Registrations", "Paid Transactions", "Revenue (RM)"}, 0) {
+            @Override public boolean isCellEditable(int row, int column) { return false; }
+        });
 
         cmbMonth.setEnabled(
         cmbReportType.getSelectedItem().toString().equals("Monthly")
@@ -162,52 +166,33 @@ public class RevenueReportFrame extends javax.swing.JFrame {
 
         model.setRowCount(0);
 
+        int registrations = 0;
         int paidTransactions = 0;
         java.math.BigDecimal totalRevenue = java.math.BigDecimal.ZERO;
 
         try {
-            java.nio.file.Path file =
-                java.nio.file.Paths.get("payments.txt");
-
-            if (!java.nio.file.Files.exists(file)) {
-                javax.swing.JOptionPane.showMessageDialog(
-                    this, "payments.txt not found!");
-                return;
-            }
-
-            for (String line : java.nio.file.Files.readAllLines(
-                    file, java.nio.charset.StandardCharsets.UTF_8)) {
-
-                if (line.trim().isEmpty()) {
-                    continue;
-                }
-
-                String[] data = line.split("\\s*,\\s*", -1);
-
-                if (data.length != 6) {
-                    continue;
-                }
-
-                // paymentID, username, classID, amount, date, status
-                if (!data[5].equalsIgnoreCase("paid")) {
-                    continue;
-                }
-
-                java.time.LocalDate date =
-                    java.time.LocalDate.parse(data[4]);
-
+            for (ood.assignment.adminmodule.PaymentRecord payment : new ood.assignment.adminmodule.PaymentStore().readAll()) {
+                if (!payment.getStatus().equalsIgnoreCase("paid")) continue;
+                java.time.LocalDate date = payment.getDate();
                 boolean match = date.getYear() == year;
-
-                if (reportType.equals("Monthly")) {
-                    match = match && date.getMonthValue() == month;
-                }
-
+                if (reportType.equals("Monthly")) match = match && date.getMonthValue() == month;
                 if (match) {
                     paidTransactions++;
+                    totalRevenue = totalRevenue.add(payment.getAmount());
+                }
+            }
 
-                    totalRevenue = totalRevenue.add(
-                        new java.math.BigDecimal(data[3])
-                    );
+            java.nio.file.Path enrollmentFile = java.nio.file.Path.of("enrollment.txt");
+            if (java.nio.file.Files.exists(enrollmentFile)) {
+                java.util.Set<String> counted = new java.util.HashSet<>();
+                for (String enrollment : java.nio.file.Files.readAllLines(enrollmentFile)) {
+                    if (enrollment.isBlank()) continue;
+                    String[] fields = enrollment.split(", ", -1);
+                    if (fields.length < 4) throw new java.io.IOException("Invalid enrollment record.");
+                    java.time.LocalDate enrolledOn = java.time.LocalDate.parse(fields[3]);
+                    if (enrolledOn.getYear() == year
+                            && (!reportType.equals("Monthly") || enrolledOn.getMonthValue() == month)
+                            && counted.add(fields[0] + "|" + fields[1].toUpperCase(java.util.Locale.ROOT) + "|" + fields[3])) registrations++;
                 }
             }
 
@@ -217,13 +202,14 @@ public class RevenueReportFrame extends javax.swing.JFrame {
 
             model.addRow(new Object[]{
                 period,
+                registrations,
                 paidTransactions,
                 totalRevenue.setScale(
                     2, java.math.RoundingMode.HALF_UP).toPlainString()
             });
 
             lblRegistrations.setText(
-                "Paid Transactions: " + paidTransactions);
+                "Registrations: " + registrations + " | Paid Transactions: " + paidTransactions);
 
             lblRevenue.setText(
                 "Total Revenue: RM " + totalRevenue.setScale(

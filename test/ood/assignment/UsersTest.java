@@ -1,131 +1,71 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/UnitTests/JUnit5TestClass.java to edit this template
- */
 package ood.assignment;
 
-import ood.assignment.Student.Users;
+import java.nio.file.*;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import ood.assignment.classes.EnrollmentService;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.rules.TemporaryFolder;
+import org.junit.Test;
+import static org.junit.Assert.*;
 
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.*;
-
-/**
- *
- * @author lwjlpl
- */
+/** Student workflow regression tests; all records live in a temporary directory. */
 public class UsersTest {
-    
-    public UsersTest() {
-    }
-    
-    @BeforeAll
-    public static void setUpClass() {
-    }
-    
-    @AfterAll
-    public static void tearDownClass() {
-    }
-    
-    @BeforeEach
-    public void setUp() {
-    }
-    
-    @AfterEach
-    public void tearDown() {
-    }
+    @Rule public TemporaryFolder tempFolder = new TemporaryFolder();
+    private Path root, mirror;
+    private EnrollmentService service;
 
-    /**
-     * Test of getUsername method, of class Users.
-     */
-    @Test
-    public void testGetUsername() {
-        System.out.println("getUsername");
-        Users instance = new Users();
-        String expResult = "";
-        String result = instance.getUsername();
-        assertEquals(expResult, result);
-        // TODO review the generated test code and remove the default call to fail.
-        fail("The test case is a prototype.");
+    @Before public void setup() throws Exception {
+        root=Files.createDirectory(tempFolder.getRoot().toPath().resolve("Project"));
+        Path inner=Files.createDirectory(root.resolve("Project"));
+        Files.writeString(root.resolve("build.xml"), "");
+        Files.writeString(inner.resolve("build.xml"), "");
+        mirror=inner.resolve("classes.txt");
+        String future=LocalDate.now(ZoneId.of("Asia/Kuala_Lumpur")).plusDays(5).toString();
+        List<String> rows=List.of(
+                "C1, Karate, ken, "+future+" 09:00 - 11:00, 2, 0, 20",
+                "C2, Wushu, ken, "+future+" 13:00 - 14:00, 2, 0, 30",
+                "STOP, Cancelled, ken, "+future+" 09:00 - 11:00, 2, 0, 20, Cancelled",
+                "OLD, Past, ken, 2020-01-01 09:00 - 11:00, 2, 0, 20");
+        Files.write(root.resolve("classes.txt"), rows);Files.write(mirror, rows);
+        Files.writeString(root.resolve("enrollment.txt"), "");
+        service=new EnrollmentService(root);
     }
-
-    /**
-     * Test of getRole method, of class Users.
-     */
-    @Test
-    public void testGetRole() {
-        System.out.println("getRole");
-        Users instance = new Users();
-        String expResult = "";
-        String result = instance.getRole();
-        assertEquals(expResult, result);
-        // TODO review the generated test code and remove the default call to fail.
-        fail("The test case is a prototype.");
+    @Test public void rejectsCancelledAndPastClassesWithoutSaving() throws Exception {
+        String before=Files.readString(root.resolve("classes.txt"));
+        assertThrows(IllegalArgumentException.class,()->service.book("alice","STOP"));
+        assertThrows(IllegalArgumentException.class,()->service.book("alice","OLD"));
+        assertEquals("",Files.readString(root.resolve("enrollment.txt")));
+        assertEquals(before,Files.readString(root.resolve("classes.txt")));
     }
-
-    /**
-     * Test of signup method, of class Users.
-     */
-    @Test
-    public void testSignup() {
-        System.out.println("signup");
-        Users instance = new Users();
-        instance.signup();
-        // TODO review the generated test code and remove the default call to fail.
-        fail("The test case is a prototype.");
+    @Test public void canonicalIdsAndCapacityRemainConsistentAcrossBothCopies() throws Exception {
+        service.book("alice","c1");service.book("bob","C1");
+        String enrolled=Files.readString(root.resolve("enrollment.txt"));
+        assertTrue(enrolled.contains("alice, C1, active"));
+        assertThrows(IllegalArgumentException.class,()->service.book("charlie","C1"));
+        assertThrows(IllegalArgumentException.class,()->service.book("alice","c1"));
+        assertEquals(enrolled,Files.readString(root.resolve("enrollment.txt")));
+        assertEquals(Files.readString(root.resolve("classes.txt")),Files.readString(mirror));
+        assertTrue(Files.readAllLines(mirror).get(0).endsWith(", 2, 2, 20"));
     }
-
-    /**
-     * Test of login method, of class Users.
-     */
-    @Test
-    public void testLogin() {
-        System.out.println("login");
-        Users instance = new Users();
-        boolean expResult = false;
-        boolean result = instance.login();
-        assertEquals(expResult, result);
-        // TODO review the generated test code and remove the default call to fail.
-        fail("The test case is a prototype.");
+    @Test public void reschedulingAndCancellationRetainHistoryAndUpdateCounts() throws Exception {
+        service.book("alice","C1");service.reschedule("alice","c1","c2");
+        String enrolled=Files.readString(root.resolve("enrollment.txt"));
+        assertTrue(enrolled.contains("alice, C1, cancelled"));
+        assertTrue(enrolled.contains("alice, C2, active"));
+        service.cancel("alice","c2");service.book("alice","C2");
+        assertEquals(2,Files.readAllLines(root.resolve("enrollment.txt")).size());
+        assertEquals(Files.readString(root.resolve("classes.txt")),Files.readString(mirror));
+        assertTrue(Files.readAllLines(mirror).get(0).endsWith(", 2, 0, 20"));
+        assertTrue(Files.readAllLines(mirror).get(1).endsWith(", 2, 1, 30"));
     }
-
-    /**
-     * Test of userMenu method, of class Users.
-     */
-    @Test
-    public void testUserMenu() {
-        System.out.println("userMenu");
-        Users instance = new Users();
-        instance.userMenu();
-        // TODO review the generated test code and remove the default call to fail.
-        fail("The test case is a prototype.");
+    @Test public void failedMirrorWriteCannotCreateHalfAnEnrollment() throws Exception {
+        String classes=Files.readString(root.resolve("classes.txt"));
+        Files.delete(mirror);Files.createDirectory(mirror);
+        assertThrows(java.io.IOException.class,()->service.book("alice","C1"));
+        assertEquals("",Files.readString(root.resolve("enrollment.txt")));
+        assertEquals(classes,Files.readString(root.resolve("classes.txt")));
     }
-
-    /**
-     * Test of logout method, of class Users.
-     */
-    @Test
-    public void testLogout() {
-        System.out.println("logout");
-        Users instance = new Users();
-        instance.logout();
-        // TODO review the generated test code and remove the default call to fail.
-        fail("The test case is a prototype.");
-    }
-
-    /**
-     * Test of updateProfile method, of class Users.
-     */
-    @Test
-    public void testUpdateProfile() {
-        System.out.println("updateProfile");
-        Users instance = new Users();
-        instance.updateProfile();
-        // TODO review the generated test code and remove the default call to fail.
-        fail("The test case is a prototype.");
-    }
-    
 }

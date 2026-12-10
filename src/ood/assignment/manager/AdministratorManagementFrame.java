@@ -30,6 +30,10 @@ import javax.swing.JOptionPane;
 
     public AdministratorManagementFrame() {
         initComponents();
+        tblAdministrators.setDefaultEditor(Object.class, null);
+        tblAdministrators.getSelectionModel().addListSelectionListener(event -> {
+            if (!event.getValueIsAdjusting()) fillFieldsFromSelection();
+        });
         setSize(1100, 750);
         setLocationRelativeTo(null);
         txtSearch.setToolTipText("Enter ID or Name");

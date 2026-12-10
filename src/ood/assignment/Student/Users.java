@@ -22,6 +22,7 @@ package ood.assignment.Student;
 
 import ood.assignment.WindowNavigation;
 import ood.assignment.classes.ClassFileStore;
+import ood.assignment.classes.EnrollmentService;
 
 import ood.assignment.instructor.Instructor;
 import javax.swing.*;
@@ -117,7 +118,7 @@ public class Users {
         for (String[] p : readLinesAsRows(PAYMENT_FILE)) {
             if (p.length >= 6
                     && p[1].equals(username)
-                    && p[2].equals(classId)
+                    && p[2].equalsIgnoreCase(classId)
                     && p[5].equalsIgnoreCase("paid")) {
                 try { total += Double.parseDouble(p[3]); }
                 catch (NumberFormatException ignored) {}
@@ -159,10 +160,20 @@ public class Users {
         return rows;
     }
 
+    private static void saveCredentials(List<String> lines) throws IOException {
+        Path target = Path.of(CREDENTIALS_FILE).toAbsolutePath();
+        Path temp = Files.createTempFile(target.getParent(), "credentials-", ".tmp");
+        try {
+            Files.write(temp, lines);
+            try { Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); }
+            catch (AtomicMoveNotSupportedException ex) { Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING); }
+        } finally { Files.deleteIfExists(temp); }
+    }
+
     private static boolean isEnrolled(String username, String classId) { //check is user is enrolled
         for (String[] row : readLinesAsRows(ENROLLMENT_FILE)) {
             if (row.length >= 3 && row[0].equals(username)
-                    && row[1].equals(classId)
+                    && row[1].equalsIgnoreCase(classId)
                     && row[2].equalsIgnoreCase("active")) {
                 return true;
             }
@@ -229,9 +240,16 @@ public class Users {
                 return;
             }
 
+            if (email.contains(",") || username.contains(",") || password.contains(",")
+                    || email.contains("\n") || username.contains("\n") || password.contains("\n")
+                    || email.contains("\r") || username.contains("\r") || password.contains("\r")) {
+                JOptionPane.showMessageDialog(signupFrame, "Account fields cannot contain commas or line breaks.");
+                return;
+            }
+
             // Check if username already exists
             for (String[] row : readLinesAsRows(CREDENTIALS_FILE)){
-                if (row.length >= 2 && row[1].equals(username)){
+                if (row.length >= 2 && row[1].equalsIgnoreCase(username)){
                     JOptionPane.showMessageDialog(signupFrame, "Username already exists! Please choose a different username.");
                     return;
                 }
@@ -298,6 +316,11 @@ public class Users {
                 return;
             }
 
+            if (java.util.Arrays.stream(matched).skip(4).anyMatch(flag ->
+                    flag.equalsIgnoreCase("locked") || flag.equalsIgnoreCase("disabled") || flag.equalsIgnoreCase("inactive"))) {
+                JOptionPane.showMessageDialog(loginFrame, "This account is disabled. Contact the administrator.");
+                return;
+            }
             this.email    = matched[0];
             this.username = matched[1];
             this.password = matched[2];
@@ -368,8 +391,10 @@ public class Users {
                 instructor.userMenu();
                 return;
             }
+            case "student", "customer" -> { }
             default -> {
-                // Preserve the student menu for existing student/customer accounts.
+                JOptionPane.showMessageDialog(navigationParent, "Unknown account role. Contact the administrator.");
+                return;
             }
         }
         currentFrame = new JFrame("Student Menu");
@@ -400,7 +425,6 @@ public class Users {
         updateProfileButton.addActionListener(e -> updateProfile());
         logoutButton.addActionListener(e -> {
             logout();
-            currentFrame.dispose();
         });
 
         WindowNavigation.show(currentFrame, navigationParent);
@@ -527,65 +551,12 @@ public class Users {
                 return;
             }
 
-            List<String[]> classesNow = readLinesAsRows(CLASS_FILE);
-            String[] target = null;
-            for (String[] c : classesNow) {
-                if (c.length >= 7 && c[0].equalsIgnoreCase(classId)) {
-                    target = c;
-                    break;
-                }
-            }
-
-            if (target == null) {
-                JOptionPane.showMessageDialog(bookClassFrame, "Class ID not found.");
-                return;
-            }
-
-            int capacity = parseIntSafe(target[4]);
-            int enrolled = countActiveEnrollments(classId);
-
-            if (capacity <= 0) {
-                JOptionPane.showMessageDialog(bookClassFrame,
-                        "Class capacity is invalid (stored as \"" + target[4] + "\").");
-                return;
-            }
-            
-            if (enrolled >= capacity) {
-                JOptionPane.showMessageDialog(bookClassFrame, "Class is full.");
-                return;
-            }
-
-            if (isEnrolled(getUsername(), classId)) {
-                JOptionPane.showMessageDialog(bookClassFrame, "You are already enrolled in this class.");
-                return;
-            }
-
-            String currentDate = LocalDate.now().toString();
-            
-            //writes into text file student has joined class
-            try (BufferedWriter w = new BufferedWriter(new FileWriter(ENROLLMENT_FILE, true))) {
-                w.write(getUsername() + ", " + classId + ", active, " + currentDate);
-                w.newLine();
-            } catch (IOException ex) {
-                JOptionPane.showMessageDialog(bookClassFrame, "Error saving enrollment: " + ex.getMessage());
-                return;
-            }
-
-            // Increase Enrollment Count once student joins
             try {
-                List<String> lines = ClassFileStore.read(Paths.get(CLASS_FILE));
-                for (int i = 0; i < lines.size(); i++) {
-                    String[] p = lines.get(i).split(", ");
-                    if (p.length >= 7 && p[0].equalsIgnoreCase(classId)) {
-                        int newCount = parseIntSafe(p[5]) + 1;
-                        p[5] = withSuffix(newCount, p[5]);
-                        lines.set(i, String.join(", ", p));
-                        break;
-                    }
-                }
-                ClassFileStore.write(Paths.get(CLASS_FILE), lines);
-            } catch (IOException ignored) {}
-
+                new EnrollmentService().book(getUsername(), classId);
+            } catch (IOException | IllegalArgumentException ex) {
+                JOptionPane.showMessageDialog(bookClassFrame, "Could not book class: " + ex.getMessage());
+                return;
+            }
             JOptionPane.showMessageDialog(bookClassFrame, "Successfully booked class " + classId + "!");
             bookClassFrame.dispose();
         });
@@ -616,7 +587,9 @@ public class Users {
                 for (String[] c : classes) {
                     if (c.length >= 7 && c[0].equals(en[1])) {
                         classViewArea.append(String.format("%-10s %-20s %-20s %-20s %-10s %-20s%n",
-                                c[0], c[1], c[2], c[3], en[2], en[3]));
+                                c[0], c[1], c[2], c[3],
+                                c.length > 7 && c[7].equalsIgnoreCase("Cancelled") ? "Class cancelled" : en[2],
+                                en.length > 3 ? en[3] : "-"));
                         any = true;
                         break;
                     }
@@ -701,64 +674,14 @@ public class Users {
                 JOptionPane.showMessageDialog(rescheduleClassFrame, "Please fill in both Class IDs.");
                 return;
             }
-            if (!isEnrolled(getUsername(), oldId)) {
-                JOptionPane.showMessageDialog(rescheduleClassFrame, "You are not enrolled in class " + oldId);
-                return;
-            }
-
-            String[] newClass = null;
-            for (String[] c : readLinesAsRows(CLASS_FILE)) {
-                if (c.length >= 7 && c[0].equalsIgnoreCase(newId)) { newClass = c; break; }
-            }
-            if (newClass == null) {
-                JOptionPane.showMessageDialog(rescheduleClassFrame, "New Class ID not found.");
-                return;
-            }
-            int newCap      = parseIntSafe(newClass[4]);
-            int newEnrolled = countActiveEnrollments(newId);
-            if (newEnrolled >= newCap) {
-                JOptionPane.showMessageDialog(rescheduleClassFrame, "New class is full.");
-                return;
-            }
-            if (isEnrolled(getUsername(), newId)) {
-                JOptionPane.showMessageDialog(rescheduleClassFrame, "You are already enrolled in the new class.");
-                return;
-            }
-
             try {
-                // Update enrollment file
-                List<String> lines = Files.readAllLines(Paths.get(ENROLLMENT_FILE));
-                for (int i = 0; i < lines.size(); i++) {
-                    String[] p = lines.get(i).split(", ");
-                    if (p.length >= 3 && p[0].equals(getUsername()) && p[1].equals(oldId)) {
-                        p[1] = newId;
-                        lines.set(i, String.join(", ", p));
-                        break;
-                    }
-                }
-                Files.write(Paths.get(ENROLLMENT_FILE), lines);
-
-                // Update class enrolled counts
-                List<String> classLines = ClassFileStore.read(Paths.get(CLASS_FILE));
-                for (int i = 0; i < classLines.size(); i++) {
-                    String[] p = classLines.get(i).split(", ");
-                    if (p.length >= 7 && p[0].equals(oldId)) {
-                        int newCount = Math.max(0, parseIntSafe(p[5]) - 1);
-                        p[5] = withSuffix(newCount, p[5]);
-                        classLines.set(i, String.join(", ", p));
-                    } else if (p.length >= 7 && p[0].equals(newId)) {
-                        int newCount = parseIntSafe(p[5]) + 1;
-                        p[5] = withSuffix(newCount, p[5]);
-                        classLines.set(i, String.join(", ", p));
-                    }
-                }
-                ClassFileStore.write(Paths.get(CLASS_FILE), classLines);
-
+                new EnrollmentService().reschedule(getUsername(), oldId, newId);
                 JOptionPane.showMessageDialog(rescheduleClassFrame, "Rescheduled from " + oldId + " to " + newId + ".");
                 rescheduleClassFrame.dispose();
-            } catch (IOException ex) {
-                JOptionPane.showMessageDialog(rescheduleClassFrame, "Error rescheduling: " + ex.getMessage());
+            } catch (IOException | IllegalArgumentException ex) {
+                JOptionPane.showMessageDialog(rescheduleClassFrame, "Could not reschedule: " + ex.getMessage());
             }
+
         });
 
         WindowNavigation.show(rescheduleClassFrame, parent);
@@ -793,31 +716,13 @@ public class Users {
             if (confirm != JOptionPane.YES_OPTION) return;
 
             try {
-                List<String> lines = Files.readAllLines(Paths.get(ENROLLMENT_FILE));
-                lines.removeIf(l -> {
-                    String[] p = l.split(", ");
-                    return p.length >= 3 && p[0].equals(getUsername()) && p[1].equals(classId);
-                });
-                Files.write(Paths.get(ENROLLMENT_FILE), lines);
-
-                // Decrease enrolled count
-                List<String> classLines = ClassFileStore.read(Paths.get(CLASS_FILE));
-                for (int i = 0; i < classLines.size(); i++) {
-                    String[] p = classLines.get(i).split(", ");
-                    if (p.length >= 7 && p[0].equals(classId)) {
-                        int newCount = Math.max(0, parseIntSafe(p[5]) - 1);
-                        p[5] = withSuffix(newCount, p[5]);
-                        classLines.set(i, String.join(", ", p));
-                        break;
-                    }
-                }
-                ClassFileStore.write(Paths.get(CLASS_FILE), classLines);
-
+                new EnrollmentService().cancel(getUsername(), classId);
                 JOptionPane.showMessageDialog(cancelClassFrame, "Enrollment in " + classId + " cancelled.");
                 cancelClassFrame.dispose();
-            } catch (IOException ex) {
-                JOptionPane.showMessageDialog(cancelClassFrame, "Error cancelling: " + ex.getMessage());
+            } catch (IOException | IllegalArgumentException ex) {
+                JOptionPane.showMessageDialog(cancelClassFrame, "Could not cancel: " + ex.getMessage());
             }
+
         });
 
         WindowNavigation.show(cancelClassFrame, parent);
@@ -849,7 +754,7 @@ public class Users {
             if (en.length >= 3 && en[0].equals(getUsername()) && en[2].equalsIgnoreCase("active")) {
                 String classId = en[1];
                 for (String[] c : readLinesAsRows(CLASS_FILE)) {
-                    if (c.length >= 7 && c[0].equals(classId)) {
+                    if (c.length >= 7 && c[0].equalsIgnoreCase(classId)) {
                         double fee = parseFee(c[6]);
                         double paid = paidAmountFor(getUsername(), classId);
                         double remaining = fee - paid;
@@ -883,19 +788,24 @@ public class Users {
 
             String[] targetClass = null;
             for (String[] c : readLinesAsRows(CLASS_FILE)) {
-                if (c.length >= 7 && c[0].equals(classId)) { targetClass = c; break; }
+                if (c.length >= 7 && c[0].equalsIgnoreCase(classId)) { targetClass = c; break; }
             }
             if (targetClass == null) {
                 JOptionPane.showMessageDialog(makePaymentFrame, "Class not found.");
                 return;
             }
 
+            if (targetClass.length > 7 && targetClass[7].equalsIgnoreCase("Cancelled")) {
+                JOptionPane.showMessageDialog(makePaymentFrame, "This class has been cancelled. Contact the academy about its fees.");
+                return;
+            }
             double fee;
             double amount;
             try {
                 fee = parseFee(targetClass[6]);
                 amount = Double.parseDouble(amountStr);
-                if (amount <= 0) throw new NumberFormatException();
+                if (!amountStr.matches("[0-9]+(?:[.][0-9]{1,2})?")
+                        || !Double.isFinite(amount) || amount <= 0) throw new NumberFormatException();
             } catch (NumberFormatException ex) {
                 JOptionPane.showMessageDialog(makePaymentFrame, "Invalid amount.");
                 return;
@@ -917,7 +827,7 @@ public class Users {
             String date = LocalDate.now().format(DateTimeFormatter.ISO_DATE);
 
             try (BufferedWriter w = new BufferedWriter(new FileWriter(PAYMENT_FILE, true))) {
-                w.write(String.format("%s, %s, %s, %.2f, %s, paid", paymentId, getUsername(), classId, amount, date));
+                w.write(String.format(Locale.ROOT, "%s, %s, %s, %.2f, %s, paid", paymentId, getUsername(), targetClass[0], amount, date));
                 w.newLine();
             } catch (IOException ex) {
                 JOptionPane.showMessageDialog(makePaymentFrame, "Error saving payment: " + ex.getMessage());
@@ -1011,7 +921,7 @@ public class Users {
                 String className = classId;
                 double fee = 0;
                 for (String[] c : readLinesAsRows(CLASS_FILE)) {
-                    if (c.length >= 7 && c[0].equals(classId)) {
+                    if (c.length >= 7 && c[0].equalsIgnoreCase(classId)) {
                         className = c[1];
                         fee = parseFee(c[6]);
                         break;
@@ -1073,15 +983,21 @@ public class Users {
 
             String instructor = null;
             for (String[] c : readLinesAsRows(CLASS_FILE)) {
-                if (c.length >= 7 && c[0].equals(classId)) { instructor = c[2]; break; }
+                if (c.length >= 7 && c[0].equalsIgnoreCase(classId)) { instructor = c[2]; break; }
             }
             if (instructor == null) {
                 JOptionPane.showMessageDialog(addRatingFrame, "Class not found.");
                 return;
             }
 
+            for (String[] existing : readLinesAsRows(RATING_FILE)) {
+                if (existing.length >= 4 && existing[1].equals(getUsername()) && existing[3].equalsIgnoreCase(classId)) {
+                    JOptionPane.showMessageDialog(addRatingFrame, "You have already rated this class.");
+                    return;
+                }
+            }
             int rating = (Integer) ratingCombo.getSelectedItem();
-            String comment = commentArea.getText().trim().replace(",", ";");
+            String comment = commentArea.getText().trim().replace(",", ";").replaceAll("[\\r\\n]+", " ");
             String ratingId = generateId("R", RATING_FILE);
             String date = LocalDate.now().format(DateTimeFormatter.ISO_DATE);
 
@@ -1152,7 +1068,7 @@ public class Users {
         updateFrame.setLayout(new GridLayout(4, 2, 10, 10));
 
         JLabel fieldLabel = new JLabel("Select field to update:");
-        JComboBox<String> fieldCombo = new JComboBox<>(new String[]{"Email", "Username", "Password"});
+        JComboBox<String> fieldCombo = new JComboBox<>(new String[]{"Email", "Password"});
         JLabel verifyUserLabel = new JLabel("Verify Username:");
         JTextField verifyUserField = new JTextField();
         JLabel verifyPassLabel = new JLabel("Verify Password:");
@@ -1174,6 +1090,10 @@ public class Users {
             String verifyPassword = new String(verifyPassField.getPassword());
             String selectedField = (String) fieldCombo.getSelectedItem();
 
+            if (!verifyUsername.equals(getUsername())) {
+                JOptionPane.showMessageDialog(updateFrame, "Verify your own account username.");
+                return;
+            }
             if (verifyUsername.isEmpty() || verifyPassword.isEmpty()) {
                 JOptionPane.showMessageDialog(updateFrame, "Please enter both username and password");
                 return;
@@ -1191,16 +1111,19 @@ public class Users {
                         found = true;
                         // Open update dialog and get updated line
                         String updatedLine = openUpdateDialog(updateFrame, selectedField, credentials);
-                        if (updatedLine != null) {
-                            lines.set(i, updatedLine);
-                        }
+                        if (updatedLine == null) return;
+                        lines.set(i, updatedLine);
                         break;
                     }
                 }
 
                 if (found) {
                     // Write all lines back to file, preserving all users
-                    Files.write(Paths.get(credentialsFile), lines);
+                    saveCredentials(lines);
+                    String[] updated = lines.stream().map(line -> line.split(", ", -1))
+                            .filter(row -> row.length >= 4 && row[1].equals(getUsername())).findFirst().orElseThrow();
+                    this.email = updated[0];
+                    this.password = updated[2];
                     JOptionPane.showMessageDialog(updateFrame, "Profile updated successfully.");
                     updateFrame.dispose();
                 } else {
@@ -1270,16 +1193,17 @@ public class Users {
                 }
             }
 
-            String newLine = switch(selectedField.toLowerCase()) {
-                case "email" -> newValue + ", " + credentials[1] + ", " + credentials[2] + ", " + credentials[3];
-                case "username" -> credentials[0] + ", " + newValue + ", " + credentials[2] + ", " + credentials[3];
-                case "password" -> credentials[0] + ", " + credentials[1] + ", " + newValue + ", " + credentials[3];
-                default -> String.join(", ", credentials);
-            };
-
-            if (credentials.length > 4) {
-                newLine += ", " + credentials[4];
+            if (newValue.contains(",") || newValue.contains("\r") || newValue.contains("\n")) {
+                JOptionPane.showMessageDialog(dialog, "Values cannot contain commas or line breaks.");
+                return;
             }
+            if (selectedField.equalsIgnoreCase("Username")) {
+                JOptionPane.showMessageDialog(dialog, "Username cannot change because it links your class and payment records.");
+                return;
+            }
+            String[] replacement = credentials.clone();
+            replacement[selectedField.equalsIgnoreCase("Email") ? 0 : 2] = newValue;
+            String newLine = String.join(", ", replacement);
 
             updatedLine[0] = newLine;
 

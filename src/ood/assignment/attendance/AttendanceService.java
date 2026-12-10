@@ -77,7 +77,8 @@ public final class AttendanceService {
         List<Session> sessions = new ArrayList<>();
         for (String line : ood.assignment.classes.ClassFileStore.read(classesFile)) {
             String[] row = line.split(", ", -1);
-            if (row.length < 7 || row[0].isBlank() || row[0].equalsIgnoreCase("classID")) {
+            if (row.length < 7 || row[0].isBlank() || row[0].equalsIgnoreCase("classID")
+                    || (row.length > 7 && row[7].equalsIgnoreCase("Cancelled"))) {
                 continue;
             }
             // The shared seven-field schema uses the class name as its discipline.

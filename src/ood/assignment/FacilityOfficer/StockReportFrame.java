@@ -16,6 +16,12 @@ public class StockReportFrame extends javax.swing.JFrame {
      */
     public StockReportFrame() {
         initComponents();
+        jTable1.setModel(new javax.swing.table.DefaultTableModel(
+                new String[]{"Equipment ID", "Name", "Quantity"}, 0) {
+            @Override public boolean isCellEditable(int row, int column) { return false; }
+            @Override public Class<?> getColumnClass(int column) { return column == 2 ? Integer.class : String.class; }
+        });
+        jTable1.setDefaultEditor(Object.class, null);
         setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
         loadStockReport("");
         ood.assignment.WindowNavigation.install(this);

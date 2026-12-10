@@ -24,7 +24,7 @@ public class OODAssignment {
         SwingUtilities.invokeLater(() -> {
             Users userSystem = new Users();
             
-            JFrame frame = new JFrame("Logistics Handling Program");
+            JFrame frame = new JFrame("SDAMS — Self Defence Academy Management System");
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
             frame.setSize(400, 300);
             frame.setLayout(new BorderLayout());
@@ -32,7 +32,7 @@ public class OODAssignment {
             JPanel panel = new JPanel();
             panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
             
-            JLabel titleLabel = new JLabel("Logistics Handling Program", JLabel.CENTER);
+            JLabel titleLabel = new JLabel("SDAMS", JLabel.CENTER);
             titleLabel.setFont(new Font("Arial", Font.BOLD, 18));
             titleLabel.setAlignmentX(JLabel.CENTER_ALIGNMENT);
             

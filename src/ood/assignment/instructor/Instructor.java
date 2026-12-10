@@ -111,6 +111,13 @@ public class Instructor extends Users {
                     throw new IllegalArgumentException("Enter a class ID and name without commas.");
                 }
                 ClassSchedule.parse(slot);
+                if (row >= 0 && !slot.equals(value(schedule, row, 2))) {
+                    boolean hasAttendance = readRecords("attendance.txt").stream()
+                            .map(line -> line.split(", ", -1))
+                            .anyMatch(record -> record.length >= 2 && record[1].equalsIgnoreCase(classId));
+                    if (hasAttendance) throw new IllegalArgumentException(
+                            "Cannot change the schedule after attendance has been recorded.");
+                }
                 int seatCount = Integer.parseInt(seats);
                 if (seatCount < 1 || !fee.matches("[0-9]+(?:[.][0-9]{1,2})?")
                         || !Double.isFinite(new BigDecimal(fee).doubleValue())) {

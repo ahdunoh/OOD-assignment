@@ -31,6 +31,11 @@ public class EquipmentIventoryFrame extends javax.swing.JFrame {
      */
     public EquipmentIventoryFrame() {
         initComponents();
+        jTable3.setModel(new javax.swing.table.DefaultTableModel(
+                new String[]{"Equipment ID", "Name", "Quantity"}, 0) {
+            @Override public boolean isCellEditable(int row, int column) { return false; }
+            @Override public Class<?> getColumnClass(int column) { return column == 2 ? Integer.class : String.class; }
+        });
         jTable3.setDefaultEditor(Object.class, null);
         jTable3.getTableHeader().setReorderingAllowed(false);
         jTable3.getSelectionModel().addListSelectionListener(event -> {
@@ -134,8 +139,11 @@ public class EquipmentIventoryFrame extends javax.swing.JFrame {
         Path temporary = Files.createTempFile(target.getParent(), "equipment-", ".tmp");
         try {
             Files.write(temporary, lines);
-            Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE,
-                    StandardCopyOption.REPLACE_EXISTING);
+            try {
+                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
+                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+            }
         } finally {
             Files.deleteIfExists(temporary);
         }
@@ -333,34 +341,32 @@ public class EquipmentIventoryFrame extends javax.swing.JFrame {
     }//GEN-LAST:event_jTextField1ActionPerformed
 
     private void AddButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_AddButtonActionPerformed
-        // TODO add your handling code here:
-        try{
-            int num = Integer.parseInt(jTextField3.getText().trim());
-                if (num < 0) {
-                    javax.swing.JOptionPane.showMessageDialog(
-                            this, "Quantity cannot be negative");
+        String id = jTextField1.getText().trim();
+        String name = jTextField2.getText().trim();
+        if (id.isEmpty() || name.isEmpty() || id.contains("|") || name.contains("|")
+                || id.matches("(?s).*[\\r\\n].*") || name.matches("(?s).*[\\r\\n].*")) {
+            JOptionPane.showMessageDialog(this, "Enter an equipment ID and name without separators or line breaks.");
+            return;
+        }
+        try {
+            int quantity = Integer.parseInt(jTextField3.getText().trim());
+            if (quantity < 0) throw new NumberFormatException();
+            Path file = Path.of("equipment.txt").toAbsolutePath();
+            List<String> lines = Files.exists(file) ? new ArrayList<>(Files.readAllLines(file)) : new ArrayList<>();
+            for (String line : lines) {
+                if (line.split("\\|", -1)[0].equalsIgnoreCase(id)) {
+                    JOptionPane.showMessageDialog(this, "Equipment ID already exists.");
                     return;
                 }
-                System.out.println(num);
-                String record = 
-                        jTextField1.getText().trim() + 
-                        "|" + jTextField2.getText().trim() + 
-                        "|" + num;
-                try (
-                        FileWriter writer = new FileWriter(
-                        "equipment.txt", true)) {
-                    writer.write(record + System.lineSeparator());
-                } catch (IOException ex) {
-                    javax.swing.JOptionPane.showMessageDialog(
-                            this, "Could not save equipment.");
-                    return;
-                }
-                refreshEquipmentTable(appliedSearch);
-                javax.swing.JOptionPane.showMessageDialog(
-                        this, "File has been written");
+            }
+            lines.add(id + "|" + name + "|" + quantity);
+            writeEquipmentLines(file, lines);
+            refreshEquipmentTable(appliedSearch);
+            JOptionPane.showMessageDialog(this, "Equipment added.");
         } catch (NumberFormatException ex) {
-            javax.swing.JOptionPane.showMessageDialog(
-                    this, "The text is not a number");
+            JOptionPane.showMessageDialog(this, "Enter a non-negative whole-number quantity.");
+        } catch (IOException ex) {
+            JOptionPane.showMessageDialog(this, "Could not save equipment: " + ex.getMessage());
         }
     }//GEN-LAST:event_AddButtonActionPerformed
 

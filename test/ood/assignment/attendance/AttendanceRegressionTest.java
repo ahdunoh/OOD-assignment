@@ -11,6 +11,7 @@ import ood.assignment.classes.ClassSchedule;
 
 /** Run with java ood.assignment.attendance.AttendanceRegressionTest. No account data is used. */
 public final class AttendanceRegressionTest {
+    @org.junit.Test public void regressionSuite() throws Exception { main(new String[0]); }
     private static int checks;
 
     public static void main(String[] args) throws Exception {

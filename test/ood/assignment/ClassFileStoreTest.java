@@ -3,6 +3,7 @@ import ood.assignment.classes.ClassFileStore;
 import java.nio.file.*;
 import java.util.*;
 public class ClassFileStoreTest {
+    @org.junit.Test public void regressionSuite() throws Exception { main(new String[0]); }
     static int checks;
     static void check(boolean b, String m) { if(!b)throw new AssertionError(m); checks++; }
     public static void main(String[] args) throws Exception {
